@@ -3,8 +3,14 @@ __pycache__/
 # Copias intermedias y TensorBoard de cada entrenamiento (pesan y no hacen falta)
 **/p1_logs/**/checkpoints/
 **/p1_logs/**/tb_*/
+# P3: checkpoints, búferes de repetición, TensorBoard y capturas de imágenes
+**/p3_runs/**/checkpoints/
+**/p3_runs/**/tb_*/
+**/p3_runs/**/*_buffer.pkl
+**/capturas/
+**/calibracion/tilt_*/
 # Vídeos de evaluación (pesan más de los 100 MB que admite GitHub; van en el zip de entrega)
-**/videos/*.mp4
+# **/videos/*.mp4
 
 # Zips de entrega (pesan demasiado para GitHub)
 *.zip

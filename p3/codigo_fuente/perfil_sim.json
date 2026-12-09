@@ -1,0 +1,304 @@
+{
+  "_descripcion": "Perfil de SIMULACIÓN (RoboboSim, RoboboCity). Todo valor ajustable está aquí, con la unidad en el sufijo del nombre (_m metros, _s segundos, _ms m/s, _rads rad/s, _deg grados, _hz hercios, _px píxeles, _frac fracción de la imagen 0-1, sin sufijo = adimensional). Lo marcado PROVISIONAL lo sobrescriben las herramientas de p3_herramientas.py (--guardar). Las secciones 'politica.normalizacion' y 'politica.accion' (salvo factor_v/factor_w) deben ser IGUALES en perfil_real.json: definen la observación y la acción que entiende la red.",
+  "entorno": "sim",
+  "robot": {
+    "nombre_ros": "0",
+    "_nombre_ros": "Namespace del puente: /robobo/robot_<nombre_ros>/..."
+  },
+  "camara": {
+    "tilt_deg": 95,
+    "pan_deg": 0,
+    "_tilt_pan": "PROVISIONAL. Posición del atril que se fija al arrancar y tras cada reinicio. El tilt decide cuánto carril y cuánto guía se ven a la vez: se elige con --barrido-tilt.",
+    "espejo": true,
+    "_espejo": "RoboboSim tiene activado FlipPhoneCamera (registro de Windows, 7-dic): la imagen y las cajas llegan en espejo. Con true se deshace (p3_robot y p3_guia) y la observación es la física: x > 0 = guía a la derecha del robot.",
+    "resolucion_px": [
+      480,
+      640
+    ],
+    "_resolucion": "PROVISIONAL. [ancho, alto] de camera/image_raw. --diagnostico la mide y la escribe. Sólo se usa para avisar si cambia: la detección del carril trabaja en fracciones de la imagen.",
+    "ancho_proceso_px": 160,
+    "_ancho_proceso": "La imagen se reduce a este ancho antes de detectar el carril (velocidad; el resultado no depende de la resolución de origen).",
+    "frecuencia_esperada_hz": 5.6,
+    "_frecuencia": "PROVISIONAL. Imágenes por segundo esperadas en image_raw; --diagnostico la mide. Si la medida es menos de la mitad, se avisa.",
+    "antiguedad_max_s": 0.6,
+    "_antiguedad": "Una imagen más vieja que esto (desde que llegó) no sirve para el carril: validez = 0."
+  },
+  "carril": {
+    "metodo": "opencv",
+    "roi": {
+      "y_ini_frac": 0.7,
+      "y_fin_frac": 0.98,
+      "x_ini_frac": 0.0,
+      "x_fin_frac": 1.0
+    },
+    "_roi": "Región de interés, en fracción de la imagen (y = 0 arriba). Empieza en 0,70 (con tilt 95) para dejar fuera las calles interiores, la hierba y los postes de las señales del fondo de RoboboCity (probado con capturas/sim_20261207-230221: validez media 0,33 con 0,58 -> 0,47 con 0,70).",
+    "umbrales_hsv": [
+      {
+        "nombre": "blanco",
+        "h": [
+          0,
+          180
+        ],
+        "s": [
+          0,
+          60
+        ],
+        "v": [
+          170,
+          255
+        ]
+      }
+    ],
+    "_umbrales": "Rangos HSV de OpenCV (H 0-180, S 0-255, V 0-255) de las marcas del carril. Un píxel es 'línea' si cae en cualquiera de ellos. En RoboboCity las líneas son blancas: se quitó el rango amarillo porque marcaba el suelo de madera (visto en calibracion/tilt_sim). Se ajustan con  python3 p3_carril.py --carpeta capturas/<x>  (no necesita ROS).",
+    "apertura_px": 0,
+    "_apertura": "Radio (px, en la escala de proceso) de la apertura morfológica que quita motas de la máscara. 0 = no se aplica (una apertura de 1 ya borra las líneas lejanas de 1-2 px).",
+    "n_filas": 14,
+    "min_filas_validas": 4,
+    "_filas": "Filas de la ROI en las que se buscan las líneas, y mínimo de filas con centro estimado para dar el carril por válido.",
+    "ancho_linea_px": [
+      1,
+      25
+    ],
+    "_ancho_linea": "Ancho admitido (px, imagen reducida) de un tramo de línea en una fila: descarta motas y manchas grandes.",
+    "ancho_carril_frac": {
+      "abajo": 0.585,
+      "arriba": 0.475
+    },
+    "_ancho_carril": "PROVISIONAL. Ancho esperado del carril en la imagen, en fracción del ancho de la ROI, en la fila inferior y superior de la ROI (perspectiva lineal entre medias). --calibrar-carril lo mide. Sirve para estimar el centro cuando sólo se ve una línea y para normalizar el desplazamiento.",
+    "tolerancia_ancho": 0.35,
+    "_tolerancia": "Un par de líneas cuyo ancho difiere del esperado más de esta fracción no se acepta como carril.",
+    "centro_robot_frac": 0.5,
+    "_centro_robot": "Columna (fracción del ancho) que corresponde al eje del robot. 0,5 si la cámara está centrada y el pan a 0.",
+    "fila_adelantada_frac": 0.15,
+    "_fila_adelantada": "Fila (fracción de la ROI, 0 = arriba) del punto adelantado para el ángulo.",
+    "escala_angulo_rad": 1.0,
+    "escala_curvatura": 3.0,
+    "_escalas": "Normalización de las salidas a [-1, 1] (forman parte del contrato de la política: iguales en los dos perfiles): ángulo / escala_angulo_rad; curvatura (2º coeficiente del ajuste, en anchos de carril por ROI²) / escala_curvatura. El desplazamiento se da en semianchos de carril (1 = centro del robot sobre la línea).",
+    "excluir_caja_guia": true,
+    "margen_caja_guia": {
+      "lados": 0.65,
+      "arriba": 1.8,
+      "abajo": 0.6
+    },
+    "_margen_caja_guia": "Zona borrada alrededor de la caja del guía, en tamaños de la caja desde su centro. El detector enmarca la carrocería; el móvil y su soporte (gris claro, pasan por línea blanca) quedan encima: por eso 'arriba' es mayor.",
+    "_excluir": "Borra de la máscara la caja del guía detectado (su carrocería blanca no es una línea).",
+    "suavizado": 0.0,
+    "_suavizado": "Filtro exponencial de las salidas entre imágenes (0 = sin filtro, 0,5 = la mitad de la anterior)."
+  },
+  "guia": {
+    "etiquetas": [
+      "robobo"
+    ],
+    "_etiquetas": "PROVISIONAL. Etiquetas de detected_object que cuentan como guía. Vacía = cualquiera. --diagnostico lista las que aparecen.",
+    "confianza_min": 0.5,
+    "resolucion_deteccion_px": [
+      480,
+      640
+    ],
+    "_resolucion_deteccion": "PROVISIONAL. [ancho, alto] del sistema de coordenadas de x, y, width, height de detected_object (centro de la caja y tamaño en px). --diagnostico avisa si se sale.",
+    "alto_min_rel": 0.5,
+    "_alto_min_rel": "RoboboSim 4.4.1 da a veces cajas aplastadas (alto de 1-20 px con el ancho bien). Si el alto es menor que alto_min_rel·ancho se toma el ancho (la carrocería es casi cuadrada). 0 = no corregir.",
+    "signo_x": 1,
+    "_signo_x": "1: x creciente = guía a la derecha. Si en este entorno sale al revés, -1 (en la P2 pasó con el blob).",
+    "tamano": "alto",
+    "_tamano": "Medida del tamaño aparente: 'alto', 'ancho' o 'area' (raíz del área) de la caja, en fracción de la imagen.",
+    "distancia_k": 0.2068,
+    "distancia_p": 0.68,
+    "_distancia": "PROVISIONAL. Distancia estimada d = k · tamano^(-p) (m), con tamano en fracción de la imagen. Estenopeica: p = 1 para alto/ancho. --calibrar-guia lo ajusta con el guía a distancias conocidas.",
+    "caducidad_s": 0.7,
+    "caducidad_sin_timestamp_s": 1.5,
+    "_caducidad": "El puente reenvía cada 0,2 s la ÚLTIMA detección aunque el guía ya no se vea. Si el timestamp de la detección no cambia en caducidad_s, deja de contar como visible. Si el detector no da timestamp (vale 0), se usa la caja: si no cambia en caducidad_sin_timestamp_s mientras el robot se mueve, se da por perdida.",
+    "fov_horizontal_deg": 52.7,
+    "_fov": "PROVISIONAL. Campo de visión horizontal: ángulo del guía = atan(x · tan(fov/2)). Sólo para la recompensa y las figuras."
+  },
+  "ir": {
+    "indices": [
+      0,
+      2,
+      4
+    ],
+    "saturacion": 165000.0,
+    "_ir": "FrontLL, FrontC, FrontRR del array base/ir. Proximidad logarítmica en [0, 1] (log1p(valor)/log1p(saturacion))."
+  },
+  "politica": {
+    "modelo": "p3_runs/sac_C4_s0/modelo.zip",
+    "_modelo": "Ruta del modelo que usan --evaluar/--ejecutar si no se pasa --modelo.",
+    "accion": {
+      "v_min_ms": 0.0,
+      "v_max_ms": 0.3,
+      "w_max_rads": 0.8,
+      "_limites": "Velocidades REALES. v >= 0: el seguidor no retrocede, pero puede pararse del todo (paradas del guía en C4). Iguales en los dos perfiles.",
+      "factor_v": 2.063,
+      "factor_w": 2.159,
+      "_factor": "PROVISIONAL (valores de la P1 en RoboboSim). Velocidad real / velocidad pedida a cmd_vel. Es el escalado de la acción que corrige el reality gap de los motores: --calibrar-movimiento lo mide (en el real, con tramos cronometrados).",
+      "pan": {
+        "activo": false,
+        "max_deg": 40.0,
+        "velocidad": 40,
+        "umbral_cambio_deg": 5.0
+      },
+      "_pan": "Si activo, la acción tiene una 3ª componente: posición del pan en [-max_deg, max_deg] (deg). Sólo se ordena al robot si cambia más de umbral_cambio_deg (cada orden tarda). La observación incluye entonces el pan actual. CAMBIA las dimensiones: un modelo entrenado sin pan no vale con pan."
+    },
+    "normalizacion": {
+      "distancia_ref_m": 1.0,
+      "vel_distancia_ref_ms": 0.3,
+      "t_sin_guia_ref_s": 3.0,
+      "t_sin_carril_ref_s": 2.0,
+      "distancia_max_obs": 1.5,
+      "_normalizacion": "obs distancia = d_estimada / distancia_ref_m, recortada a [0, distancia_max_obs]; obs vel_distancia = (dd/dt) / vel_distancia_ref_ms en [-1, 1]; tiempos sin guía y sin carril / su referencia en [0, 1]."
+    }
+  },
+  "seguridad": {
+    "periodo_control_s": 0.25,
+    "_periodo": "Tiempo que se aplica cada acción antes de leer la observación siguiente. El paso real es algo mayor (espera de imagen nueva).",
+    "keepalive_s": 0.1,
+    "_keepalive": "Se re-publica la orden con este periodo: el puente para las ruedas si pasan 0,5 s sin cmd_vel.",
+    "espera_imagen_max_s": 0.5,
+    "_espera_imagen": "Tras aplicar la acción se espera, como mucho esto, a una imagen posterior.",
+    "tiempo_max_sin_carril_s": 2.0,
+    "umbral_validez_carril": 0.3,
+    "_umbral_validez": "El carril cuenta como visto (para carril_t_sin y la parada operativa) si su validez supera este valor.",
+    "tiempo_max_sin_imagen_s": 1.5,
+    "parada": "sin_carril_y_sin_guia",
+    "_parada": "Parada operativa (v = w = 0, por encima de la política): 'sin_carril' si el carril lleva más de tiempo_max_sin_carril_s sin ser válido; 'sin_carril_y_sin_guia' si además no se ve al guía (con el guía a la vista se le puede seguir); 'nunca'. Siempre se para si no llegan imágenes en tiempo_max_sin_imagen_s. Se registra en cada paso.",
+    "ir_parada": 0.0,
+    "_ir_parada": "Si > 0, parada operativa también cuando la proximidad IR frontal (0-1) supera este valor. 0 = desactivada (en entrenamiento, el contacto lo aprende la política)."
+  },
+  "simulador": {
+    "_simulador": "Sólo en simulación: verdad del terreno (recompensa, terminación, métricas y reinicios). NADA de esto entra en la observación.",
+    "ip": "host.docker.internal",
+    "robot_seguidor": 0,
+    "guia": {
+      "tipo": "objeto",
+      "id": "PATHFOLLOWROBOBO"
+    },
+    "extrapolar_guia_max_s": 1.2,
+    "_extrapolar": "RoboboSim 4.4.1 manda la posición de los objetos (el guía) una vez por segundo. Entre dos llegadas se extrapola con la velocidad entre las dos últimas, como mucho este tiempo. 0 = no extrapolar.",
+    "_guia": "Medido con --diagnostico (RoboboCity: el guía es el objeto PATHFOLLOWROBOBO). Cómo pedir la posición del guía al simulador: {'tipo': 'robot', 'id': <índice>} o {'tipo': 'objeto', 'id': '<nombre>'}. --diagnostico lista robots y objetos de la escena.",
+    "congelado_s": 1.5,
+    "_congelado": "RoboboSim congela la física sin el foco. Si en este tiempo no se mueve nada mientras se manda moverse, se trunca el episodio y se espera.",
+    "espera_reset_s": 0.5,
+    "archivo_linea_central": "p3_linea_central.npy",
+    "_linea": "Trayectoria del guía en el anillo exterior (centro del carril). --grabar-linea.",
+    "rumbo": {
+      "signo": 1,
+      "offset_deg": -0.2
+    },
+    "_rumbo": "PROVISIONAL. rumbo = signo·rotation.y + offset. --calibrar-movimiento.",
+    "carril_real": {
+      "ancho_carril_m": 0.221,
+      "ancho_robot_m": 0.16,
+      "calzada_interior_m": 0.381,
+      "calzada_exterior_m": 0.16,
+      "_carril_real": "PROVISIONAL (medidas de Follow City en la P1). Geometría respecto a la línea central (+ hacia el interior del anillo). Fuera del carril: |e| > ancho_carril/2. Fuera de la calzada (termina el episodio): e fuera de [-calzada_exterior, +calzada_interior]."
+    },
+    "protocolo": {
+      "banda_m": [
+        0.25,
+        0.5
+      ],
+      "contacto_m": 0.19,
+      "perdido_m": 1.0,
+      "t_sin_guia_s": 3.0,
+      "desviacion_ok_deg": 15.0,
+      "atasco_s": 3.0,
+      "duracion_max_s": 240.0,
+      "vueltas": 1.0,
+      "parada_guia_vel_ms": 0.015,
+      "parada_guia_min_s": 1.0,
+      "parada_superada_tras_s": 5.0,
+      "_protocolo": "Separación = distancia entre centros (m). contacto_m: PROVISIONAL, distancia centro a centro con los dos robots tocándose: se mide en RoboboSim acercando el seguidor al guía parado con  p3_entrenar.py --comprobar  (columna sep de cada paso) o en calibracion/guia_sim.csv con --distancias 0.15,0.17,0.19,0.21. Un recorrido = 'vueltas' vueltas al anillo medidas sobre la línea central; se completa SIN INTERVENCIÓN si no hay guía perdido (> perdido_m o > t_sin_guia_s sin verlo), salida de la calzada ni atasco (contacto durante más de atasco_s). Parada del guía: velocidad real < parada_guia_vel_ms durante > parada_guia_min_s; superada si no hay contacto durante ella y el seguidor sigue sin intervención parada_superada_tras_s después de que el guía arranque."
+    },
+    "reinicio": {
+      "entrenamiento": "mixto",
+      "prob_escena": 0.25,
+      "separacion_colocar_m": [
+        0.28,
+        0.55
+      ],
+      "ruido_lateral_m": 0.04,
+      "ruido_rumbo_deg": 12.0,
+      "arranque": {
+        "activo": true,
+        "v_ms": 0.12,
+        "distancia_m": 0.4,
+        "t_max_s": 3.0
+      },
+      "_reinicio": "escena: resetSimulation. colocar: sin reiniciar, el seguidor aparece sobre la línea central detrás del guía (separación aleatoria, ruido lateral y de rumbo para que aprenda a volver al carril). mixto: escena con prob_escena. La evaluación usa siempre escena. arranque: tras reiniciar la escena, avanzar recto a v_ms hasta que el detector estime distancia_m o t_max_s (si el guía espera a que se le acerque, como en Follow City)."
+    },
+    "recompensa": {
+      "gamma": 0.99,
+      "moldeado_potencial": true,
+      "carril": true,
+      "valor_fallo": -1.0,
+      "valor_contacto": -0.5,
+      "_recompensa": "Ver p3_recompensa.py. gamma también es el de SAC (el moldeado sólo conserva la política óptima con el mismo)."
+    },
+    "terminacion_entrenamiento": {
+      "contacto": true,
+      "fuera_calzada": true,
+      "fuera_carril": false,
+      "adelanta": true,
+      "_terminacion": "Además de guía perdido, que siempre termina. fuera_carril = false: salirse del carril se castiga en la recompensa pero no corta el episodio (deja aprender a volver)."
+    },
+    "aleatorizacion": {
+      "activa": true,
+      "escala_distancia": [
+        0.85,
+        1.15
+      ],
+      "ruido_x": 0.03,
+      "prob_perder_guia": 0.03,
+      "ruido_carril_desplazamiento": 0.05,
+      "ruido_carril_angulo": 0.05,
+      "prob_perder_carril": 0.05,
+      "escala_v": [
+        0.9,
+        1.1
+      ],
+      "escala_w": [
+        0.85,
+        1.15
+      ],
+      "_aleatorizacion": "Aleatorización de dominio SÓLO en entrenamiento (reality gap): por episodio, factor sobre la distancia estimada y sobre la velocidad real de las ruedas; por paso, ruido gaussiano (desv. típica) en x del guía y en el carril, y probabilidad de perder la detección de un paso. Se ajusta con las medidas de --calibrar-guia y --calibrar-carril en los dos mundos."
+    },
+    "entrenamiento": {
+      "pasos_max_episodio": 400,
+      "pasos_totales": 120000,
+      "checkpoint_cada": 2000,
+      "hiper_sac": {
+        "learning_rate": 0.0003,
+        "buffer_size": 200000,
+        "learning_starts": 1000,
+        "batch_size": 256,
+        "tau": 0.005,
+        "train_freq": 1,
+        "gradient_steps": 1,
+        "ent_coef": "auto",
+        "red": [
+          256,
+          256
+        ]
+      },
+      "calentamiento": {
+        "activo": true,
+        "pasos": 1000,
+        "v": [
+          -0.6,
+          1.0
+        ],
+        "ganancia_giro_guia": 0.8,
+        "ganancia_giro_carril": 0.5,
+        "ruido_w": 0.3
+      },
+      "_calentamiento": "Sólo para llenar el búfer de SAC en los primeros 'pasos' (sus learning_starts, que si no son acciones uniformes): avanzar y girar hacia el guía y el centro del carril con ruido. Es exploración dirigida, no el controlador: nunca se ejecuta después.",
+      "parada_temprana": {
+        "activa": false,
+        "ventana_episodios": 30,
+        "pct_completos": 80,
+        "pasos_minimos": 30000
+      },
+      "_parada_temprana": "Desactivada por defecto: se entrena hasta el objetivo de pasos y quedan el último modelo y todos los checkpoints."
+    }
+  }
+}

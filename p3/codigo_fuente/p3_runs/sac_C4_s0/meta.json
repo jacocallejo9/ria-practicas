@@ -1,0 +1,49 @@
+{
+  "nombres_obs": [
+    "guia_visible",
+    "guia_x",
+    "guia_distancia",
+    "guia_vel_distancia",
+    "guia_t_sin",
+    "carril_valido",
+    "carril_desplazamiento",
+    "carril_angulo",
+    "carril_curvatura",
+    "carril_t_sin",
+    "ir_frontal",
+    "v_anterior",
+    "w_anterior"
+  ],
+  "n_accion": 2,
+  "contrato": {
+    "accion": {
+      "v_min_ms": 0.0,
+      "v_max_ms": 0.3,
+      "w_max_rads": 0.8,
+      "pan": {
+        "activo": false,
+        "max_deg": 40.0,
+        "velocidad": 40,
+        "umbral_cambio_deg": 5.0
+      }
+    },
+    "normalizacion": {
+      "distancia_ref_m": 1.0,
+      "vel_distancia_ref_ms": 0.3,
+      "t_sin_guia_ref_s": 3.0,
+      "t_sin_carril_ref_s": 2.0,
+      "distancia_max_obs": 1.5
+    },
+    "carril": {
+      "escala_angulo_rad": 1.0,
+      "escala_curvatura": 3.0,
+      "fila_adelantada_frac": 0.15
+    }
+  },
+  "algoritmo": "sac",
+  "semilla": 0,
+  "etiqueta": "C4",
+  "configuracion": "C4",
+  "pasos_objetivo": 120000,
+  "inicio": "2026-12-07 23:51:24"
+}
