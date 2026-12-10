@@ -63,7 +63,14 @@ class PercepcionGuia:
         self.vd_ref = float(n['vel_distancia_ref_ms'])
         self.t_ref = float(n['t_sin_guia_ref_s'])
         self.alto_min_rel = float(g.get('alto_min_rel', 0.5))
-        self.espejo = bool(perfil['camara'].get('espejo', False))
+        # Las cajas pueden venir o no en el mismo espejo que la imagen:
+        # guia.espejo_caja (si está) manda; si no, el de la cámara.
+        self.espejo = bool(g.get('espejo_caja', perfil['camara'].get('espejo', False)))
+        # Robot real (9-dic): entre las detecciones buenas llega a menudo una caja
+        # fija con el centro en el borde inferior (x 240, y 640, 97x97 px, conf
+        # 0,63) que no corresponde a nada de la imagen. Se descarta.
+        self.descartar_borde_inferior = bool(g.get('descartar_borde_inferior', False))
+        self.descartadas = 0               # cajas fantasma descartadas
         self.fuera_de_rango = 0            # detecciones con coordenadas fuera de la resolución
         self.reiniciar()
 
@@ -92,6 +99,9 @@ class PercepcionGuia:
         if self.etiquetas and etiqueta not in self.etiquetas:
             return False
         if conf < self.conf_min or w <= 0 or h <= 0:
+            return False
+        if self.descartar_borde_inferior and y >= self.alto_px - 1:
+            self.descartadas += 1          # centro en el borde inferior: caja fantasma
             return False
         # RoboboSim 4.4.1 da a veces cajas aplastadas (alto de 1-20 px con el
         # ancho correcto). La carrocería es casi cuadrada: se toma el ancho.

@@ -147,6 +147,8 @@ def modo_diagnostico(a, perfil):
         print('  Última detección: {}'.format(guia._det))
         if not guia._det['ts']:
             print('  El detector NO informa del timestamp: la caducidad se decide por la caja.')
+    if guia.descartadas:
+        print('  Cajas fantasma descartadas (centro en el borde inferior): {}'.format(guia.descartadas))
     if guia.fuera_de_rango:
         print('*** {} detecciones con x/y por encima de guia.resolucion_deteccion_px = {}: corrígela.'.format(
             guia.fuera_de_rango, perfil['guia']['resolucion_deteccion_px']))
@@ -164,6 +166,18 @@ def modo_diagnostico(a, perfil):
             r = det.detectar(img, guia.caja_normalizada(), depurar=True)
             cv2.imwrite(ruta.replace('.png', '_carril.png'), det.dibujar(r))
             print('Imagen y detección de carril guardadas en {} (validez {:.2f}).'.format(ruta, r['valido']))
+            caja = guia.caja_normalizada()
+            if caja is not None:
+                # Caja del guía tal como la usa el programa (tras el espejo): tiene que
+                # caer encima del guía. Si cae en el lado contrario, cambia guia.espejo_caja.
+                cx, cy, bw, bh = caja
+                hh, ww = img.shape[:2]
+                vista = img.copy()
+                cv2.rectangle(vista, (int((cx - bw / 2) * ww), int((cy - bh / 2) * hh)),
+                              (int((cx + bw / 2) * ww), int((cy + bh / 2) * hh)), (0, 255, 0), 4)
+                cv2.imwrite(ruta.replace('.png', '_caja.png'), vista)
+                print('Caja del guía dibujada en {}: tiene que caer ENCIMA del guía (x = {:.0f} px).'.format(
+                    ruta.replace('.png', '_caja.png'), cx * ww))
         except Exception as e:
             print('No se pudo guardar la imagen: {}'.format(e))
     robot.cerrar()

@@ -296,6 +296,8 @@ def _leer_cajas(carpeta):
             for fila in csv.DictReader(f):
                 if fila.get('guia_visible') in ('1', 'True') and fila.get('caja_cx'):
                     cx, cy, bw, bh = (float(fila[k]) for k in ('caja_cx', 'caja_cy', 'caja_w', 'caja_h'))
+                    if cy >= 0.995:              # caja fantasma del robot real (ver p3_guia)
+                        continue
                     # Capturas anteriores a la corrección de p3_guia: alto en fracción del
                     # alto y ancho en fracción del ancho (imagen 480x640 -> factor 0,75).
                     if bh < 0.5 * bw * 0.75:
