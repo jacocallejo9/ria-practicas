@@ -71,6 +71,7 @@ class PercepcionGuia:
         # 0,63) que no corresponde a nada de la imagen. Se descarta.
         self.descartar_borde_inferior = bool(g.get('descartar_borde_inferior', False))
         self.descartadas = 0               # cajas fantasma descartadas
+        self.baja_confianza = []           # confianzas de las detecciones rechazadas por confianza_min
         self.fuera_de_rango = 0            # detecciones con coordenadas fuera de la resolución
         self.reiniciar()
 
@@ -98,7 +99,10 @@ class PercepcionGuia:
         ahora = time.time() if ahora is None else ahora
         if self.etiquetas and etiqueta not in self.etiquetas:
             return False
-        if conf < self.conf_min or w <= 0 or h <= 0:
+        if conf < self.conf_min:
+            self.baja_confianza.append(float(conf))   # para --diagnostico
+            return False
+        if w <= 0 or h <= 0:
             return False
         if self.descartar_borde_inferior and y >= self.alto_px - 1:
             self.descartadas += 1          # centro en el borde inferior: caja fantasma

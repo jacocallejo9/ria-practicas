@@ -80,7 +80,23 @@ python3 p3_herramientas.py --calibrar-carril --perfil perfil_real.json --posicio
    - también `0.03` y `-0.03`.
 3. Una línea vacía termina la calibración.
 
+## Opcional, si sobra tiempo: alcance del detector (5 min)
+
+Ayer, a 0,50 m, el detector no vio al guía ninguna vez. Para saber hasta dónde lo ve, con el guía quieto y centrado:
+```bash
+python3 p3_herramientas.py --calibrar-guia --perfil perfil_real.json --distancias 0.25,0.35,0.45,0.55 --guardar
+```
+- Apunta cuántas detecciones salen a cada distancia.
+- Si el ajuste sale raro (p lejos de 1 o error RMS > 0,05 m), vuelve a poner `distancia_k: 0.152` y `distancia_p: 1.0` en `perfil_real.json`.
+
 ## 16:22. Evaluación DESPUÉS, con vídeo (25 min)
+
+**Antes de empezar**, en T3: `python guia_robobo.py --ip 10.20.30.35 --comprobar`, y `--recentrar` si avisa. Ayer el guía se salía de su carril en las curvas.
+
+**Si en un recorrido el guía se sale de su carril o se para (`SIN CARRIL`):**
+1. Termina el recorrido con `i` + Enter.
+2. Apunta que fue culpa del guía.
+3. Repítelo con la misma semilla.
 
 ```bash
 python3 p3_entrenar.py --evaluar --perfil perfil_real.json --modelo p3_runs/sac_C4_s0 --configuracion C4 --episodios 3 --etiqueta despues

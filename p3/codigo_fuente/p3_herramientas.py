@@ -147,8 +147,10 @@ def modo_diagnostico(a, perfil):
         print('  Última detección: {}'.format(guia._det))
         if not guia._det['ts']:
             print('  El detector NO informa del timestamp: la caducidad se decide por la caja.')
-    if guia.descartadas:
-        print('  Cajas fantasma descartadas (centro en el borde inferior): {}'.format(guia.descartadas))
+    print('  Del guía: {} buenas ({:.1f}/s), {} fantasma descartadas, {} con confianza < {} {}'.format(
+        guia.n_nuevas, guia.n_nuevas / dur, guia.descartadas, len(guia.baja_confianza), guia.conf_min,
+        '(entre {:.2f} y {:.2f})'.format(min(guia.baja_confianza), max(guia.baja_confianza))
+        if guia.baja_confianza else ''))
     if guia.fuera_de_rango:
         print('*** {} detecciones con x/y por encima de guia.resolucion_deteccion_px = {}: corrígela.'.format(
             guia.fuera_de_rango, perfil['guia']['resolucion_deteccion_px']))

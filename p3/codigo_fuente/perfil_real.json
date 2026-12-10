@@ -88,11 +88,12 @@
     "distancia_k": 0.152,
     "distancia_p": 1.0,
     "_distancia": "Medido en el aula (9-dic) con --calibrar-guia a 0,25 y 0,35 m, sin las cajas fantasma: ajuste libre p = 0,98, k = 0,154; con p = 1 (cámara real: tamaño proporcional a 1/d) k = 0,152, error RMS 0,003 m.",
-    "caducidad_s": 0.7,
+    "caducidad_s": 2.0,
     "caducidad_sin_timestamp_s": 1.5,
     "fov_horizontal_deg": 60.0,
     "descartar_borde_inferior": true,
-    "_descartar_borde_inferior": "Robot real (9-dic): llega a menudo una caja fija con el centro en el borde inferior (x 240, y 640, 97x97 px, conf 0,63) que no es el guía. Con true se descarta."
+    "_descartar_borde_inferior": "Robot real (9-dic): llega a menudo una caja fija con el centro en el borde inferior (x 240, y 640, 97x97 px, conf 0,63) que no es el guía. Con true se descarta.",
+    "_caducidad": "Robot real (10-dic): quitadas las cajas fantasma, las detecciones buenas del guía llegan de forma esporádica; con 0,7 s el guía salía visible sólo el 12-20 % del tiempo."
   },
   "ir": {
     "indices": [
@@ -109,9 +110,9 @@
       "v_min_ms": 0.0,
       "v_max_ms": 0.3,
       "w_max_rads": 0.8,
-      "factor_v": 1.0,
-      "factor_w": 1.0,
-      "_factor": "PROVISIONAL. Medir con --calibrar-movimiento --perfil perfil_real.json (tramo recto y giro cronometrados; se introducen a mano la distancia y el ángulo recorridos).",
+      "factor_v": 2.063,
+      "factor_w": 2.159,
+      "_factor": "Provisional (10-dic, en el aula): los del simulador (mismo puente). Con 1,0 el seguidor iba el doble de rápido y chocaba con el guía. Medir con --calibrar-movimiento --perfil perfil_real.json.",
       "pan": {
         "activo": false,
         "max_deg": 40.0,
