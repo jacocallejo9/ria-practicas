@@ -201,7 +201,8 @@ class SeguidorEnv(gym.Env):
     def _percibir(self):
         ahora = time.time()
         rng = self.np_random
-        guia = self.guia.actualizar(ahora, self.robot.moviendose())
+        ir = self.robot.ir_frontal()
+        guia = self.guia.actualizar(ahora, self.robot.moviendose(), ir)
         if self.aleat:
             a = self.aleat
             guia = dict(guia)
@@ -231,8 +232,7 @@ class SeguidorEnv(gym.Env):
         if carril['valido'] >= self.seg.get('umbral_validez_carril', 0.3):
             self.t_carril_visto = ahora
         t_sin_carril = ahora - self.t_carril_visto
-        ir = self.robot.ir_frontal()
-        obs = p3_observacion.construir(self.perfil, guia, carril, t_sin_carril, ir,
+        obs =p3_observacion.construir(self.perfil, guia, carril, t_sin_carril, ir,
                                        self.ultima_accion, self.pan_actual)
         perc = {'guia': guia, 'carril': carril, 't_sin_carril': t_sin_carril, 'ir': ir,
                 'edad_imagen': edad, 't': ahora}

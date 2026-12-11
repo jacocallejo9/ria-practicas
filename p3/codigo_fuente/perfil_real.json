@@ -17,7 +17,7 @@
     ],
     "_resolucion": "PROVISIONAL. --diagnostico la mide.",
     "ancho_proceso_px": 160,
-    "frecuencia_esperada_hz": 1.3,
+    "frecuencia_esperada_hz": 3.5,
     "_frecuencia": "PROVISIONAL. --diagnostico la mide (depende de la wifi).",
     "antiguedad_max_s": 0.6
   },
@@ -55,8 +55,8 @@
       25
     ],
     "ancho_carril_frac": {
-      "abajo": 0.8,
-      "arriba": 0.4
+      "abajo": 0.859,
+      "arriba": 0.314
     },
     "_ancho_carril": "PROVISIONAL. --calibrar-carril en el aula.",
     "tolerancia_ancho": 0.35,
@@ -85,15 +85,26 @@
     ],
     "signo_x": 1,
     "tamano": "alto",
-    "distancia_k": 0.152,
-    "distancia_p": 1.0,
+    "distancia_k": 0.2356,
+    "distancia_p": 0.981,
     "_distancia": "Medido en el aula (9-dic) con --calibrar-guia a 0,25 y 0,35 m, sin las cajas fantasma: ajuste libre p = 0,98, k = 0,154; con p = 1 (cámara real: tamaño proporcional a 1/d) k = 0,152, error RMS 0,003 m.",
     "caducidad_s": 2.0,
     "caducidad_sin_timestamp_s": 1.5,
     "fov_horizontal_deg": 60.0,
     "descartar_borde_inferior": true,
     "_descartar_borde_inferior": "Robot real (9-dic): llega a menudo una caja fija con el centro en el borde inferior (x 240, y 640, 97x97 px, conf 0,63) que no es el guía. Con true se descarta.",
-    "_caducidad": "Robot real (10-dic): quitadas las cajas fantasma, las detecciones buenas del guía llegan de forma esporádica; con 0,7 s el guía salía visible sólo el 12-20 % del tiempo."
+    "_caducidad": "Robot real (10-dic): quitadas las cajas fantasma, las detecciones buenas del guía llegan de forma esporádica; con 0,7 s el guía salía visible sólo el 12-20 % del tiempo.",
+    "cerca": {
+      "activo": true,
+      "borde_inferior_frac": 0.97,
+      "k_ancho": 0.17,
+      "p_ancho": 1.0,
+      "ir_umbral": 0.4,
+      "d_ir_m": 0.22,
+      "d_memoria_m": 0.4,
+      "memoria_s": 8.0
+    },
+    "_cerca": "Robot real (11-dic): con el guía a menos de ~0,36 m la caja toca el borde inferior (alto cortado) y la distancia se quedaba en ~0,31 m; más cerca el detector deja de verlo, t_sin_guia crece y la política acelera y choca. Con la caja cortada se usa también d = k_ancho/ancho (k_ancho = mediana de d·ancho en las cajas sin cortar del 11-dic). Si el IR frontal >= ir_umbral (crudo ~120, unos 6 cm; sin nada delante 0,06-0,30) el guía cuenta como visible a <= d_ir_m (entre contacto 0,19 y la banda 0,25). Si se pierde estando a <= d_memoria_m, sigue visible a la última distancia durante memoria_s. Queda anotado en guia_etiqueta (+ancho, +ir, cerca_ir, cerca_memoria)."
   },
   "ir": {
     "indices": [
@@ -110,8 +121,8 @@
       "v_min_ms": 0.0,
       "v_max_ms": 0.3,
       "w_max_rads": 0.8,
-      "factor_v": 2.063,
-      "factor_w": 2.159,
+      "factor_v": 1.656,
+      "factor_w": 1.774,
       "_factor": "Provisional (10-dic, en el aula): los del simulador (mismo puente). Con 1,0 el seguidor iba el doble de rápido y chocaba con el guía. Medir con --calibrar-movimiento --perfil perfil_real.json.",
       "pan": {
         "activo": false,
@@ -137,8 +148,8 @@
     "_umbral_validez": "El carril cuenta como visto (para carril_t_sin y la parada operativa) si su validez supera este valor.",
     "tiempo_max_sin_imagen_s": 2.5,
     "parada": "sin_carril_y_sin_guia",
-    "ir_parada": 0.0,
-    "_ir_parada": "En el robot real puede activarse (p. ej. 0,9) como protección física; se registra cuándo actúa.",
+    "ir_parada": 0.6,
+    "_ir_parada": "Protección física, se registra cuándo actúa (parada_operativa = ir). 0,6 = lectura cruda ~1300, prácticamente tocando (11-dic: con contacto 0,65-0,82; a 5 cm 0,42; sin nada delante <= 0,30).",
     "_tiempo_max_sin_imagen": "En el aula (wifi) llegan ~1,3-2 imágenes/s con huecos de hasta 2 s: con 1,0 s el seguidor se pararía continuamente."
   },
   "real": {

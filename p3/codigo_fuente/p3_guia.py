@@ -70,6 +70,9 @@ class PercepcionGuia:
         # fija con el centro en el borde inferior (x 240, y 640, 97x97 px, conf
         # 0,63) que no corresponde a nada de la imagen. Se descarta.
         self.descartar_borde_inferior = bool(g.get('descartar_borde_inferior', False))
+        # Guía muy cerca (sólo robot real): ver _distancia_cerca y actualizar.
+        c = g.get('cerca') or {}
+        self.cerca = c if c.get('activo') else None
         self.descartadas = 0               # cajas fantasma descartadas
         self.baja_confianza = []           # confianzas de las detecciones rechazadas por confianza_min
         self.fuera_de_rango = 0            # detecciones con coordenadas fuera de la resolución
@@ -157,15 +160,35 @@ class PercepcionGuia:
 
     # -----------------------------------------------------------------
 
-    def actualizar(self, ahora=None, robot_moviendose=True):
-        """Redescripción en este instante. Devuelve un diccionario."""
+    def _distancia_cerca(self, d, w, borde_inf):
+        """Robot real (11-dic): de cerca (< ~0,36 m con tilt 95) la caja toca el
+        borde inferior de la imagen y el alto deja de crecer: la distancia se
+        quedaba clavada en ~0,31 m aunque el guía estuviera casi tocando. Con la
+        caja cortada abajo, el alto sólo da una cota superior: se usa también el
+        ancho (que aún no está cortado) y se toma el menor."""
+        c = self.cerca
+        if borde_inf >= c['borde_inferior_frac'] and w > 0:
+            d_ancho = float(c['k_ancho']) * max(w, 1e-4) ** (-float(c.get('p_ancho', 1.0)))
+            if d_ancho < d:
+                return d_ancho, True
+        return d, False
+
+    def actualizar(self, ahora=None, robot_moviendose=True, ir=None):
+        """Redescripción en este instante. Devuelve un diccionario.
+
+        ir: proximidad IR frontal [0, 1]; sólo se usa si el perfil tiene
+        guia.cerca.activo (robot real)."""
         ahora = time.time() if ahora is None else ahora
         vis = self.visible(ahora, robot_moviendose)
+        fuente = ''
         if vis:
             cx, cy, w, h = self.caja_normalizada()
             self.x = max(-1.0, min(1.0, self.signo_x * (2.0 * cx - 1.0)))
             t = self.tamano()
             d = self.distancia_de_tamano(t)
+            if self.cerca:
+                d, por_ancho = self._distancia_cerca(d, w, cy + h / 2.0)
+                fuente = 'ancho' if por_ancho else ''
             if self._ant is not None and self._t_det > self._ant[0]:
                 dt = max(self._t_det - self._ant[0], 1e-3)
                 self.vd = (d - self._ant[1]) / dt
@@ -177,20 +200,46 @@ class PercepcionGuia:
             self._ant = None
             self.vd = 0.0
         t_sin = 0.0 if vis else ahora - self.t_visto
+
+        # Guía delante pero demasiado cerca para el detector (robot real, 11-dic):
+        # al acercarse al guía parado el detector deja de verlo, t_sin_guia crece
+        # y la política (que en sim sólo perdía al guía cuando se alejaba)
+        # acelera y choca. Si el IR frontal ve algo cerca, o el guía se perdió
+        # hace poco estando cerca, se sigue presentando a la política como visible,
+        # delante, a la última distancia (o a d_ir_m si el IR lo ve más cerca).
+        obs_vis, obs_d, obs_vd, obs_t_sin = float(vis), self.d, self.vd, t_sin
+        if self.cerca:
+            c = self.cerca
+            ir_cerca = ir is not None and ir >= float(c['ir_umbral'])
+            if ir_cerca:
+                obs_d = min(obs_d, float(c['d_ir_m']))
+                if not vis:
+                    obs_vis, obs_vd, obs_t_sin = 1.0, 0.0, 0.0
+                    fuente = 'cerca_ir'
+                elif obs_d < self.d:
+                    fuente = 'ir'
+            elif (not vis and self.d <= float(c['d_memoria_m'])
+                  and t_sin <= float(c['memoria_s'])):
+                obs_vis, obs_vd, obs_t_sin = 1.0, 0.0, 0.0
+                fuente = 'cerca_memoria'
+        etiqueta = self._det['etiqueta'] if self._det else ''
+        if fuente:
+            etiqueta = '{}+{}'.format(etiqueta, fuente) if etiqueta else fuente
         return {
             'visible': vis,
             'x': self.x,
-            'd': self.d,
-            'vd': self.vd,
+            'd': obs_d,
+            'vd': obs_vd,
             't_sin': t_sin,
             'tamano': self.tamano() if self._det is not None else 0.0,
             'conf': self._det['conf'] if self._det else 0.0,
-            'etiqueta': self._det['etiqueta'] if self._det else '',
+            'etiqueta': etiqueta,
+            'fuente': fuente,
             'caja': self.caja_normalizada() if vis else None,
             # Normalizadas para la observación
-            'obs_visible': float(vis),
+            'obs_visible': obs_vis,
             'obs_x': self.x,
-            'obs_distancia': max(0.0, min(self.d / self.d_ref, self.d_max_obs)),
-            'obs_vel_distancia': max(-1.0, min(self.vd / self.vd_ref, 1.0)),
-            'obs_t_sin': min(t_sin / self.t_ref, 1.0),
+            'obs_distancia': max(0.0, min(obs_d / self.d_ref, self.d_max_obs)),
+            'obs_vel_distancia': max(-1.0, min(obs_vd / self.vd_ref, 1.0)),
+            'obs_t_sin': min(obs_t_sin / self.t_ref, 1.0),
         }
