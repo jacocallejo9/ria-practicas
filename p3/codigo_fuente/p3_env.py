@@ -252,6 +252,27 @@ class SeguidorEnv(gym.Env):
             return 'sin_carril_ni_guia'
         return ''
 
+    def _freno_distancia(self, v, perc):
+        """Capa de seguridad operativa, NO aprendida (perfil seguridad.freno_distancia).
+
+        Limita la velocidad de avance según la distancia estimada al guía: sin
+        límite a d_frenar_m o más, límite lineal hasta 0 en d_parar_m. Usa la
+        distancia que ve la política (incluye 'cerca_ir' y 'cerca_memoria').
+        Devuelve (v limitada, motivo): motivo 'freno' si recorta, 'distancia'
+        si para, '' si no actúa. Sin la sección en el perfil no hace nada.
+        """
+        f = self.seg.get('freno_distancia')
+        if not f or not f.get('activo') or perc is None or v <= 0:
+            return v, ''
+        g = perc['guia']
+        if not (g['visible'] or g['obs_visible'] > 0):
+            return v, ''
+        d0, d1 = float(f['d_parar_m']), float(f['d_frenar_m'])
+        lim = self.v_max * min(max((g['d'] - d0) / (d1 - d0), 0.0), 1.0)
+        if v <= lim:
+            return v, ''
+        return lim, ('distancia' if lim <= 0 else 'freno')
+
     # =================================================================
     # Verdad del terreno (sólo simulación)
     # =================================================================
@@ -413,6 +434,7 @@ class SeguidorEnv(gym.Env):
         self.guia.t_visto = self.t_inicio
         self.t_carril_visto = self.t_inicio
         obs, perc = self._percibir()
+        self._perc_ult = perc
         self.parada = self._parada_operativa(perc)
         info = {'reinicio': tipo}
         if self.sim_activo:
@@ -425,6 +447,9 @@ class SeguidorEnv(gym.Env):
         a = np.clip(np.asarray(accion, dtype=np.float32).reshape(self.n_accion), -1.0, 1.0)
         v, w, pan = self.accion_a_velocidades(a)
         v_apl, w_apl = (0.0, 0.0) if self.parada else (v, w)
+        freno = ''
+        if not self.parada:
+            v_apl, freno = self._freno_distancia(v_apl, getattr(self, '_perc_ult', None))
         v_cmd, w_cmd = self.orden_cmd(v_apl, w_apl)
 
         # 1-3. Aplicar, mantener periodo_control_s y esperar una imagen posterior
@@ -438,8 +463,9 @@ class SeguidorEnv(gym.Env):
         # 4. Observación
         self.pasos += 1
         self.ultima_accion = a
-        parada_aplicada = self.parada
+        parada_aplicada = self.parada or freno
         obs, perc = self._percibir()
+        self._perc_ult = perc
         self.parada = self._parada_operativa(perc)
         t_ep = time.time() - self.t_inicio
 

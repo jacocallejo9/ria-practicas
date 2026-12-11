@@ -66,12 +66,12 @@
     "escala_curvatura": 3.0,
     "excluir_caja_guia": true,
     "margen_caja_guia": {
-      "lados": 0.6,
-      "arriba": 0.6,
-      "abajo": 0.6
+      "lados": 0.2,
+      "arriba": 0.2,
+      "abajo": 0.2
     },
     "_margen_caja_guia": "En el robot real la caja del detector ya incluye el móvil (en sim sólo la carrocería, por eso allí arriba = 1,8).",
-    "suavizado": 0.0
+    "suavizado": 0.2
   },
   "guia": {
     "etiquetas": [
@@ -121,8 +121,8 @@
       "v_min_ms": 0.0,
       "v_max_ms": 0.3,
       "w_max_rads": 0.8,
-      "factor_v": 1.656,
-      "factor_w": 1.774,
+      "factor_v": 1.85,
+      "factor_w": 1.80,
       "_factor": "Provisional (10-dic, en el aula): los del simulador (mismo puente). Con 1,0 el seguidor iba el doble de rápido y chocaba con el guía. Medir con --calibrar-movimiento --perfil perfil_real.json.",
       "pan": {
         "activo": false,
@@ -148,9 +148,15 @@
     "_umbral_validez": "El carril cuenta como visto (para carril_t_sin y la parada operativa) si su validez supera este valor.",
     "tiempo_max_sin_imagen_s": 2.5,
     "parada": "sin_carril_y_sin_guia",
-    "ir_parada": 0.6,
+    "ir_parada": 0.40,
     "_ir_parada": "Protección física, se registra cuándo actúa (parada_operativa = ir). 0,6 = lectura cruda ~1300, prácticamente tocando (11-dic: con contacto 0,65-0,82; a 5 cm 0,42; sin nada delante <= 0,30).",
-    "_tiempo_max_sin_imagen": "En el aula (wifi) llegan ~1,3-2 imágenes/s con huecos de hasta 2 s: con 1,0 s el seguidor se pararía continuamente."
+    "_tiempo_max_sin_imagen": "En el aula (wifi) llegan ~1,3-2 imágenes/s con huecos de hasta 2 s: con 1,0 s el seguidor se pararía continuamente.",
+    "freno_distancia": {
+      "activo": true,
+      "d_frenar_m": 0.4,
+      "d_parar_m": 0.25
+    },
+    "_freno_distancia": "Capa de seguridad operativa, NO aprendida (11-dic): limita el avance con la distancia estimada al guía; sin límite a d_frenar_m o más, lineal hasta parar en d_parar_m (banda del protocolo 0,25-0,50 m; contacto 0,19 m). Motivo: a 2-4 Hz la política frena tarde en las paradas de C4 (choques a 0,24-0,30 m yendo a 0,10-0,27 m/s) y el IR sólo ve a ~6 cm, menos de lo que se avanza en un paso. Se registra en parada_operativa como 'freno' (recorta) o 'distancia' (para). activo=false para evaluar la política sola."
   },
   "real": {
     "teclas": {
