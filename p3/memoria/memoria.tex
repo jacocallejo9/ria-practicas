@@ -1,0 +1,428 @@
+% =====================================================================
+% Práctica 3 de Robótica Inteligente Aplicada — memoria
+% Compilar con pdfLaTeX (en Overleaf: compilador pdfLaTeX), dos veces
+% para que las referencias a figuras y tablas queden bien numeradas.
+% Las figuras (PNG) están en figuras/, junto a este archivo.
+% =====================================================================
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage[spanish,es-noshorthands,es-tabla]{babel}
+\usepackage[sfdefault,lining]{carlito}
+\usepackage[a4paper,top=2.2cm,bottom=2.2cm,left=2.2cm,right=2.2cm]{geometry}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{adjustbox}
+\usepackage{xcolor}
+\usepackage[font=small,labelfont=bf,labelsep=colon,skip=4pt]{caption}
+\usepackage{enumitem}
+\usepackage[colorlinks,linkcolor=blue,urlcolor=black]{hyperref}
+
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{6pt}
+\setlist{nosep,leftmargin=*}
+\renewcommand{\arraystretch}{1.1}
+\graphicspath{{figuras/}}
+
+\newcommand{\grados}{\textdegree}
+\newcommand{\code}[1]{\texttt{#1}}
+% Referencias clicables: todo el texto "Figura A3" o "Tabla 2" es el enlace
+\newcommand{\figref}[1]{\hyperref[#1]{Figura~\ref*{#1}}}
+\newcommand{\tabref}[1]{\hyperref[#1]{Tabla~\ref*{#1}}}
+\newcommand{\secref}[1]{\hyperref[#1]{apartado~\ref*{#1}}}
+
+\makeatletter
+\renewcommand\section{\@startsection{section}{1}{\z@}{-2ex plus -0.5ex}{1ex}{\normalfont\large\bfseries}}
+\renewcommand\subsection{\@startsection{subsection}{2}{\z@}{-1.5ex plus -0.3ex}{0.6ex}{\normalfont\normalsize\bfseries}}
+\makeatother
+
+\begin{document}
+
+{\Large\bfseries Práctica 3. Seguimiento autónomo de un vehículo guía en la RoboboCity}\par
+\vspace{4pt}
+{\small Robótica Inteligente Aplicada. Grado en Inteligencia Artificial.\\
+Jacobo Callejo Iribarren (jacobo.callejo@udc.es) - Francisco Novo Rego (francisco.novo.rego@udc.es)}
+
+% =====================================================================
+\section{Introducción}
+
+El objetivo es que un Robobo, el seguidor, circule detrás de otro, el guía, por el anillo exterior de la
+RoboboCity, a una distancia segura y sin salirse de su carril. El seguidor reconoce al guía con el detector de
+objetos del teléfono y detecta las líneas del carril con la cámara. El comportamiento se aprende con SAC en
+simulación y después se lleva al robot real con el mismo código, cambiando solo el perfil de configuración.
+
+Se ha trabajado en la configuración C4 (velocidad variable entre 10 y 40 con paradas), la más compleja y la que
+se pide como objetivo. C1, C2 y C3 son casos particulares de ella. En el aula se evaluó la política antes de
+adaptar nada y después de cada ajuste, para medir cuánto se reduce el reality gap.
+
+% =====================================================================
+\section{Archivos y ejecución}
+
+El código está en \code{codigo\_fuente/} (\tabref{tab:archivos}) y el \code{README.md} explica cada opción.
+
+\begin{table}[h]
+\centering\small
+\caption{Archivos principales.}
+\label{tab:archivos}
+\begin{tabularx}{\textwidth}{@{}lX@{}}
+\toprule
+Archivo & Contenido \\
+\midrule
+\code{p3\_entrenar.py} & Programa principal: línea base aleatoria, entrenamiento, evaluación y ejecución. \\
+\code{p3\_env.py} & Entorno común a simulación y robot real: percepción, paso de control, seguridad y reinicio. \\
+\code{p3\_carril.py}, \code{p3\_guia.py} & Detección del carril (OpenCV) y del guía (\code{detected\_object}). \\
+\code{p3\_observacion.py}, \code{p3\_recompensa.py} & Observación y recompensa. \\
+\code{p3\_herramientas.py} & Calibraciones (motores, tilt, carril, guía) y diagnóstico. \\
+\code{p3\_metricas.py}, \code{p3\_figuras*.py} & Métricas del enunciado y figuras a partir de los registros. \\
+\code{perfil\_sim.json}, \code{perfil\_real.json} & Perfiles de cada mundo; \code{perfil\_real\_antes.json} es el real sin adaptar. \\
+\code{p3\_runs/}, \code{p3\_eval/}, \code{calibracion/} & Modelo entrenado, registros paso a paso de las evaluaciones y medidas de calibración. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Con RoboboSim abierto en la RoboboCity y el guía configurado (C4: Mode 3, 10-40), se lanza el puente con la
+cámara y el detector de objetos:
+
+{\small
+\begin{verbatim}
+  ros2 run robobo_ros2 robobo_container --ros-args -p ip:=host.docker.internal \
+      -p modules:="['camera','object_recognition']"
+\end{verbatim}
+}
+
+y desde \code{codigo\_fuente} se ejecuta \code{p3\_entrenar.py} con \code{--entrenar --etiqueta C4 --semilla 0}
+para entrenar (\code{--reanudar} continúa desde el último punto de control) o con \code{--evaluar --modelo
+p3\_runs/sac\_C4\_s0 --configuracion C4} para evaluar. Las métricas salen con \code{p3\_metricas.py}. En el robot
+real es lo mismo con \code{--perfil perfil\_real.json} y la IP del seguidor en el puente.
+
+% =====================================================================
+\section{Diseño}
+
+En cada paso el seguidor espera una imagen nueva de la cámara, lee la última detección del guía, construye la
+observación, pide la acción a la política y la publica. Esperar a la imagen asegura que lo que ve la política es
+posterior a su última acción. El periodo nominal es de 0,25 s, pero cada paso dura algo más porque depende de la
+llegada de imágenes, entre 0,4 y 0,65 s en el robot real.
+
+\textbf{Observación.} Tiene 13 valores (\tabref{tab:obs}), todos de los sensores del seguidor. Lo que sabe el
+simulador (la separación y el error lateral reales) solo se usa en la recompensa y en las métricas.
+
+\begin{table}[h]
+\centering\small
+\caption{Observación de la política.}
+\label{tab:obs}
+\begin{tabularx}{\textwidth}{@{}lX@{}}
+\toprule
+Grupo & Valores \\
+\midrule
+Guía (5) & Si se ve; su posición horizontal en la imagen; la distancia estimada por el alto de su caja; si se acerca o
+se aleja; y el tiempo que lleva sin verse. \\
+Carril (5) & Su validez (cuánto fiarse de la detección); el desplazamiento del robot respecto al centro, en
+semianchos de carril; el ángulo hacia un punto adelantado; la curvatura; y el tiempo sin carril válido. \\
+Otros (3) & El infrarrojo frontal y las dos velocidades del paso anterior. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Cuando el guía o el carril dejan de detectarse no se ponen a cero, porque la red confundiría ``estoy centrado''
+con ``no veo nada''. Se mantiene el último valor y la red sabe que es antiguo por la visibilidad, la validez y los
+tiempos sin dato.
+
+\textbf{Acción y política.} La acción son dos valores que se convierten en la velocidad lineal, entre 0 y 0,30 m/s
+(sin marcha atrás), y la angular, entre -0,8 y 0,8 rad/s. Antes de enviarlas se dividen entre un factor de motores
+medido en cada mundo, así que la política pide velocidades reales y la misma red vale para los dos. Se usa SAC de
+Stable-Baselines3 con dos capas de 256 neuronas.
+
+\textbf{Cámara.} La inclinación es fija en 95\grados, elegida con un barrido en simulación (\figref{fig:tilt}): es
+la que da el carril más fiable sin dejar de ver al guía. El pan no se incluye en la acción: añadiría otra cosa que
+aprender, la posición del guía en la imagen pasaría a depender del ángulo de la cámara, y con la cámara centrada
+el guía ya se ve en el 97,8 \% de los pasos en simulación.
+
+% =====================================================================
+\section{Percepción}
+
+\textbf{Carril.} Se detecta con OpenCV y no con una red neuronal porque las líneas son blancas sobre fondo oscuro,
+un umbral de color las separa bien, y cada parámetro tiene un significado físico que se puede reajustar en el aula
+sin etiquetar imágenes ni reentrenar. Se recorta la parte de abajo de la imagen, se marcan los píxeles blancos, se
+quita la zona de la caja del guía (su carcasa blanca parecía una línea) y se buscan los bordes del carril en 14
+filas. Con el centro del carril de cada fila se ajusta una curva, de la que salen el desplazamiento, el ángulo y la
+curvatura. La validez combina cuántas filas tienen carril con lo bien que se ajusta la curva.
+
+\textbf{Guía.} Se usa \code{detected\_object} con la etiqueta \code{robobo} y una confianza mínima de 0,5. Como el
+puente reenvía la última caja aunque no haya detección nueva, solo cuenta como nueva si cambia su marca de tiempo,
+y el guía deja de estar visible si no se renueva en 0,7 s (2 s en el real, que recibe menos imágenes). La distancia
+se calcula a partir del alto de la caja con una ley ajustada en cada mundo.
+
+\textbf{Calibración.} Las mismas medidas se hicieron en los dos mundos (\tabref{tab:calib}): el guía a distancias
+conocidas, el seguidor desplazado del centro del carril una distancia conocida y la velocidad real frente a la
+pedida.
+
+\begin{table}[h]
+\centering\small
+\caption{Calibraciones en simulación y en el robot real. La distancia se estima como d = k$\cdot$t$^{-p}$, con t el
+alto relativo de la caja del guía.}
+\label{tab:calib}
+\begin{adjustbox}{max width=\textwidth}
+\begin{tabular}{@{}lll@{}}
+\toprule
+Medida & Simulación & Robot real \\
+\midrule
+Distancia al guía (k y p) & 0,207 y 0,68 & 0,236 y 0,98 \\
+Ancho del carril en la imagen (abajo y arriba) & 58,5 \% y 47,5 \% & 85,9 \% y 31,4 \% \\
+Desplazamiento percibido por metro de error lateral & -9,1 & +7,8, con un sesgo de +0,09 \\
+Umbral del blanco (saturación máxima y brillo mínimo) & 60 y 170 & 30 y 160 \\
+Factores de motores (lineal y angular) & 2,06 y 2,16 & 1,66 y 1,77 medidos; 1,85 y 1,80 en el perfil \\
+\bottomrule
+\end{tabular}
+\end{adjustbox}
+\end{table}
+
+La relación entre el tamaño de la caja y la distancia es distinta en cada mundo (\figref{fig:calguia}), porque en
+simulación la caja se recorta por abajo antes, así que sin calibrar la misma caja se habría leído como distancias
+distintas. En el carril (\figref{fig:calcarril}) el desplazamiento percibido es lineal con el error lateral real en
+los dos mundos y con una pendiente parecida, así que significa lo mismo en ambos. El signo contrario se debe al
+criterio con el que se midió el error en cada mundo, no a que la imagen esté invertida. El umbral de saturación del
+blanco se bajó a 30 porque la madera de los bordes del aula tiene un color muy claro que se confundía con la línea.
+En el perfil real los factores de motores se dejaron algo por encima de los medidos, más cerca de los del
+simulador, para que el seguidor fuera un poco más despacio.
+
+% =====================================================================
+\section{Entrenamiento}
+
+Se entrenó SAC en C4 con una semilla durante 120000 pasos (1786 episodios, unas 35 horas reanudando desde los
+puntos de control) con los parámetros de la \tabref{tab:sac}. Cada episodio empieza con el seguidor detrás del
+guía, a entre 0,28 y 0,55 m y con algo de desvío lateral y de orientación, y termina si choca, pierde al guía (más
+de 1 m o 3 s sin verlo), se sale de la calzada, lo adelanta o llega a 400 pasos. Los 1000 primeros pasos se llenan
+con acciones que avanzan hacia el guía con ruido, solo para explorar al principio.
+
+\begin{table}[h]
+\centering\small
+\caption{Parámetros de SAC.}
+\label{tab:sac}
+\begin{tabular}{@{}ll@{\hspace{1.5cm}}ll@{}}
+\toprule
+Parámetro & Valor & Parámetro & Valor \\
+\midrule
+Tasa de aprendizaje & 0,0003 & Factor de descuento & 0,99 \\
+Tamaño del búfer & 200000 & Actualización de las redes objetivo & 0,005 \\
+Tamaño del lote & 256 & Coeficiente de entropía & automático \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{Recompensa.} En cada paso se calculan tres notas entre 0 y 1: la de separación (1 entre 0,25 y 0,50 m),
+la de orientación (1 si el guía está a menos de 15\grados\ del centro de la imagen) y la de carril (1 mientras el
+robot está dentro de su carril). Cada nota baja de forma lineal hasta 0 en el límite de fallo. La recompensa es el
+producto de las tres, así que solo es alta si se cumplen todas a la vez y no hace falta elegir pesos. Se añade un
+pequeño término que premia acercarse al centro de la banda y del carril, y se resta 1 al fallar y 0,5 por contacto.
+Las paradas del guía no necesitan un término propio: si el guía se para, la única forma de seguir en la banda es
+pararse también.
+
+\textbf{Aleatorización.} Para que la política no dependa de una percepción perfecta, en cada episodio se cambian
+al azar la escala de la distancia estimada y la velocidad de las ruedas, y en cada paso se añade ruido a la
+posición del guía y al carril y se pierde la detección del guía un 3 \% de las veces y la del carril un 5 \%.
+
+\textbf{Evolución.} La \figref{fig:curvas} muestra que la política aprende muy por encima de la aleatoria (1,4 de
+recompensa media), pero de forma irregular: la recompensa pasa de unos 18 al principio a un máximo de unos 115
+hacia los 80000 pasos y después baja a unos 60. Los choques y las salidas de la calzada casi desaparecen pronto; lo
+que no termina de resolver es no perder al guía cuando acelera, que es la causa de casi todos los finales. Se tomó
+el modelo de 120000 pasos, el que se probó en el aula.
+
+% =====================================================================
+\section{Parametrización y seguridad}
+
+Los dos perfiles tienen la misma estructura (cámara, carril, guía, infrarrojo, política y seguridad) y cada
+parámetro lleva la unidad en el nombre (\code{\_m}, \code{\_s}, \code{\_deg}, \code{\_hz}...). Cambiar de mundo es
+solo pasar otro perfil. La normalización de la observación y los límites de la acción forman parte de lo que la red
+ha aprendido, así que se guardan junto al modelo y el programa no arranca si el perfil no coincide.
+
+Hay una parada operativa que pone las velocidades a cero por encima de la política si dejan de llegar imágenes
+(1,5 s, o 2,5 s en el real por la wifi) o si pasan más de 2 s sin carril y sin guía. En el real se añaden tres
+cosas que se explican en el \secref{sec:gap}: descartar una caja falsa del detector, mantener al guía como visible
+si se pierde estando muy cerca, y un freno por distancia que baja el límite de velocidad desde 0,40 m hasta pararse
+a 0,25 m. El freno es una medida de seguridad fija, no aprendida: nunca gira ni acelera, solo recorta la velocidad
+que pide la política.
+
+% =====================================================================
+\section{Resultados en simulación}
+
+Se evaluó la política en C4 con el modo determinista, reiniciando la escena en cada recorrido
+(\tabref{tab:sim}). Un recorrido se completa si no se pierde al guía ni se sale de la calzada, y una parada se
+supera si el seguidor se detiene detrás sin tocarlo y vuelve a arrancar solo.
+
+\begin{table}[h]
+\centering\small
+\caption{Evaluación en simulación en C4. Separación media centro a centro; la banda segura es 0,25-0,50 m. Los
+registros por paso de las evaluaciones del 10 de diciembre se perdieron y solo se entrega el del 13.}
+\label{tab:sim}
+\begin{adjustbox}{max width=\textwidth}
+\begin{tabular}{@{}lrrrrrrrrr@{}}
+\toprule
+Evaluación & Recorridos & Completados & Salidas/recorrido & Pasos fuera & Contactos & Paradas superadas & Guía visible & Separación & En banda \\
+\midrule
+13 dic., 12:24 & 10 & 5 (50 \%) & 2,1 & 4,6 \% & 0 & 18 de 20 & 97,6 \% & 0,46 m & 72,9 \% \\
+10 dic., 17:46 & 3 & 2 (67 \%) & 3,0 & 6,2 \% & 0 & 8 de 8 & 99,7 \% & 0,47 m & 69,2 \% \\
+10 dic., 18:07 & 10 & 5 (50 \%) & 2,4 & 5,8 \% & 0 & 17 de 19 & 97,8 \% & 0,48 m & 68,5 \% \\
+\midrule
+Total & 23 & 12 (52 \%) & 2,3 & 5,4 \% & 0 & 43 de 47 & 98,0 \% & 0,47 m & 70,5 \% \\
+\bottomrule
+\end{tabular}
+\end{adjustbox}
+\end{table}
+
+En simulación la política sigue al guía de forma segura: ningún contacto en 23 recorridos, 43 de las 47 paradas
+superadas, una separación media de 0,47 m y el 70 \% del tiempo dentro de la banda. Las salidas de carril son
+breves, en las curvas, y el robot vuelve solo, por eso solo el 5 \% de los pasos están fuera. Los recorridos que
+fallan terminan todos porque se pierde al guía, en dos situaciones: cuando el guía acelera y el seguidor se queda
+atrás a más de 1 m, y en curvas con el guía muy cerca, cuando se sale de la imagen por un lado.
+
+La \figref{fig:distsim} explica el comportamiento de cerca. Por encima de 0,55 m la distancia estimada sigue a la
+real, pero más cerca la caja del guía se corta por abajo y la estimación se queda entre 0,40 y 0,49 m. La política
+nunca vio distancias menores y aprendió a quedarse donde se leen 0,45-0,49 m. En el simulador basta, porque el guía
+espera al seguidor, pero en el aula no es así.
+
+% =====================================================================
+\section{Reality gap}\label{sec:gap}
+
+\textbf{Método.} Se combinaron tres de los métodos propuestos: calibrar los motores, calibrar las detecciones del
+guía y del carril en los dos mundos (\tabref{tab:calib}) y ajustar la detección del carril al aspecto del aula. La
+política es la misma en todas las pruebas, siempre en C4 y con la misma iluminación. Primero se evaluó con el perfil
+real sin adaptar (\code{perfil\_real\_antes.json}), en el que solo se cambió lo necesario para conectar. Después se
+evaluó tras cada ajuste, y los recorridos se agrupan en tres fases (\tabref{tab:gap} y \figref{fig:gap}).
+
+Al revisar los registros de las primeras pruebas aparecieron problemas que el simulador no tiene, y se corrigieron
+en el perfil real. El detector del teléfono devolvía a menudo una caja falsa pegada al borde inferior, que se
+descarta. Cuando el seguidor está muy cerca la caja se corta por abajo, y entonces la distancia se calcula con su
+ancho. Y de cerca el detector deja de ver al guía: la política, que en simulación solo lo perdía al alejarse,
+aceleraba y chocaba. Por eso, si se pierde al guía estando cerca, se le sigue mostrando a la política como visible
+durante unos segundos, o mientras lo vea el infrarrojo.
+
+\begin{table}[h]
+\centering\small
+\caption{Robot real en C4 por fases, con el mismo modelo e iluminación. Media por recorrido salvo los valores por
+minuto. Los contactos se cuentan cuando el infrarrojo frontal supera 0,65 (los robots tocándose).}
+\label{tab:gap}
+\begin{adjustbox}{max width=\textwidth}
+\begin{tabular}{@{}lrrrrrrrrr@{}}
+\toprule
+Fase & Recorridos & Minutos & Paso & Guía visible & Validez carril & Sin imagen & Sin carril ni guía & Contactos/min & Freno o IR activos \\
+\midrule
+Antes (9 dic.) & 3 & 1,3 & 0,64 s & 30 \% & 0,18 & 4 \% & 22 \% & 3,9 & -- \\
+Calibrado (10-11 dic.) & 15 & 20,0 & 0,61 s & 23 \% & 0,17 & 29 \% & 15 \% & 1,1 & -- \\
+Calibrado, cerca y freno (11 dic.) & 23 & 22,9 & 0,40 s & 66 \% & 0,36 & 0,1 \% & 4,5 \% & 0,7 & 31 \% \\
+\bottomrule
+\end{tabular}
+\end{adjustbox}
+\end{table}
+
+\textbf{Resultados.} Calibrar los motores, las detecciones y el carril bajó los contactos de 3,9 a 1,1 por minuto,
+sobre todo porque sin el factor de motores el seguidor iba casi al doble de lo que pedía y alcanzaba al guía. La
+percepción, en cambio, no mejoró en esa fase: el guía se veía poco y casi un 30 \% de los pasos fueron paradas por
+falta de imagen, por la wifi del aula y la batería del teléfono. En la última fase, con el teléfono cargado y las
+correcciones de cerca, el guía se ve el 66 \% del tiempo, la validez del carril se duplica, las paradas por no ver
+nada bajan al 4,5 \% y los contactos a 0,7 por minuto. El coste es que el freno o el infrarrojo actúan en el 31 \%
+de los pasos.
+
+\textbf{Por qué hace falta el freno.} Se pasaron por la política 137 observaciones reales cambiando solo la
+distancia al guía. La velocidad que pide es la misma a 0,2, 0,4 y 0,6 m, y solo sube a partir de unos 0,7 m. Es
+decir, de cerca la política no distingue distancias, lo que encaja con la \figref{fig:distsim}. En el aula el guía
+no espera, cada paso dura más y las imágenes llegan con retraso, así que avanzar despacio sin regular la distancia
+acaba en contacto. La \figref{fig:serie} muestra un recorrido de la última fase (115 s, con el guía detectado el
+82 \% del tiempo): el seguidor mantiene al guía entre 0,2 y 0,7 m en rectas, curvas y paradas, y se ve cuándo
+actúan el freno y el infrarrojo.
+
+\textbf{Limitaciones de la medida.} Ningún recorrido real quedó registrado como completado, porque se terminaban a
+mano para reajustar el perfil, y no se anotaron todos los eventos. Por eso las fases se comparan con métricas
+sacadas de los registros, iguales para todas. La fase sin adaptar tiene solo 1,3 minutos de datos.
+
+% =====================================================================
+\section{Conclusiones}
+
+La política SAC aprendida en simulación sigue al guía en C4 sin contactos y supera 43 de sus 47 paradas usando
+solo la detección del guía, la del carril y el infrarrojo, y se transfiere al robot real lo suficiente como para
+seguir al guía en rectas, curvas y paradas del anillo exterior. Sus límites son tres. Pierde al guía cuando acelera
+(completa el 52 \% de los recorridos en simulación). No regula la distancia por debajo de 0,6 m, porque en
+simulación la caja recortada no se lo permitía y el guía la esperaba, y en el real hace falta el freno. Y el reality
+gap principal no estaba en los motores, que se calibran en minutos, sino en la percepción y los tiempos: pocas
+imágenes por segundo y con cortes, un detector que publica un solo objeto por imagen (con una persona al fondo
+publica \code{person} y no el robot), cajas falsas, el sesgo del carril y pasos de control más largos.
+
+Como mejoras, entrenaríamos con la caja recortada a su distancia real, con un guía que no espere y con pasos más
+largos y retrasos en la aleatorización; usaríamos un detector propio del guía; añadiríamos a la recompensa un
+término que castigue estar demasiado cerca; y afinaríamos la política con datos reales.
+
+% =====================================================================
+\section{Vídeo}
+
+La carpeta \code{videos/} contiene cinco vídeos cenitales del robot real siguiendo al guía en C4 con el modelo y el
+perfil finales: \code{real1.mp4} (77 s), \code{real2.mp4} (114 s), \code{real3.mp4} (105 s), \code{real4.mp4}
+(136 s) y \code{real5.mp4} (94 s). Se ven los cambios de velocidad del guía, que el seguidor acompaña acercándose y
+alejándose, las curvas del anillo y las paradas del guía en los STOP, con el seguidor detenido detrás.
+
+% =====================================================================
+\clearpage
+\appendix
+\renewcommand{\thefigure}{A\arabic{figure}}
+\setcounter{figure}{0}
+\section*{Anexo: figuras}
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.8\textwidth]{barrido_tilt.png}
+\caption{Barrido de la inclinación de la cámara en simulación: validez del carril y visibilidad del guía para cada
+inclinación. Se eligió 95\grados.}
+\label{fig:tilt}
+\end{figure}
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.8\textwidth]{calibracion_guia.png}
+\caption{Calibración del guía: alto relativo de la caja frente a la distancia real, centro a centro, en simulación y
+en el robot real, con la ley ajustada en cada mundo. La curva de simulación usa todas las medidas de frente
+(k = 0,245, p = 0,56); en el perfil se usan solo las que tienen la caja lejos del borde lateral de la imagen, porque
+ahí el tamaño de la caja no está cortado, y de ellas sale k = 0,207, p = 0,68.}
+\label{fig:calguia}
+\end{figure}
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.8\textwidth]{calibracion_carril.png}
+\caption{Calibración del carril: desplazamiento percibido (semianchos de carril) frente al error lateral real (m),
+con la recta ajustada en cada mundo.}
+\label{fig:calcarril}
+\end{figure}
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=\textwidth]{curvas_sac_C4_s0.png}
+\caption{Entrenamiento en C4: recompensa y duración de los episodios frente a los pasos (media móvil de 20
+episodios) y causa con la que terminan.}
+\label{fig:curvas}
+\end{figure}
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.8\textwidth]{sim_distancia_estimada.png}
+\caption{Simulación: distancia estimada frente a la separación real (m), y fracción de pasos en los que la caja del
+guía toca el borde inferior de la imagen.}
+\label{fig:distsim}
+\end{figure}
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=\textwidth]{reality_gap_fases.png}
+\caption{Reality gap: métricas del robot real en cada fase. Cada punto es un recorrido y la barra es la media de la
+fase.}
+\label{fig:gap}
+\end{figure}
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=\textwidth]{serie_real_sac_C4_s0_C4_real_despues_20261211-205446.png}
+\caption{Recorrido real en C4 (11 dic., 20:54): distancia al guía, velocidad pedida y aplicada con las
+intervenciones de seguridad, y validez y desplazamiento del carril e infrarrojo frente al tiempo (s).}
+\label{fig:serie}
+\end{figure}
+
+\end{document}

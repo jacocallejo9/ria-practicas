@@ -1,0 +1,156 @@
+{
+  "_descripcion": "Perfil del ROBOT REAL (RoboboCity del aula). Misma estructura que perfil_sim.json, sin la sección 'simulador' (no hay verdad del terreno). 'politica.normalizacion' y 'politica.accion' (salvo factor_v/factor_w) deben ser IGUALES a las del perfil con el que se entrenó: el programa lo comprueba al cargar el modelo. Todo lo marcado PROVISIONAL hay que medirlo en el aula con la iluminación de la demostración.",
+  "entorno": "real",
+  "robot": {
+    "nombre_ros": "0",
+    "_nombre_ros": "Namespace del puente: /robobo/robot_<nombre_ros>/... (el puente se lanza con -p ip:=<IP del móvil>)."
+  },
+  "camara": {
+    "tilt_deg": 95,
+    "pan_deg": 0,
+    "_tilt_pan": "Mismo tilt que en simulación, para que el carril y el guía aparezcan en las mismas zonas de la imagen.",
+    "espejo": true,
+    "_espejo": "Medido en el aula (9-dic): la imagen llega en espejo (el rótulo ROB-7CG de la base del guía se lee al revés) y las cajas del detector vienen en las mismas coordenadas que la imagen. Comprobación: guía a la DERECHA del seguidor -> --diagnostico da \"Última detección\" con x > 240.",
+    "resolucion_px": [
+      480,
+      640
+    ],
+    "_resolucion": "PROVISIONAL. --diagnostico la mide.",
+    "ancho_proceso_px": 160,
+    "frecuencia_esperada_hz": 1.3,
+    "_frecuencia": "PROVISIONAL. --diagnostico la mide (depende de la wifi).",
+    "antiguedad_max_s": 0.6
+  },
+  "carril": {
+    "metodo": "opencv",
+    "roi": {
+      "y_ini_frac": 0.58,
+      "y_fin_frac": 0.98,
+      "x_ini_frac": 0.0,
+      "x_fin_frac": 1.0
+    },
+    "umbrales_hsv": [
+      {
+        "nombre": "blanco",
+        "h": [
+          0,
+          180
+        ],
+        "s": [
+          0,
+          30
+        ],
+        "v": [
+          160,
+          255
+        ]
+      }
+    ],
+    "_umbrales": "Medido en las capturas del aula (9-dic): línea blanca S < 25; la pared de madera clara de la maqueta, S 38-50 y V 220-240 (con S máx 70 se marcaba como línea). Sin amarillo: no hay líneas amarillas.",
+    "apertura_px": 0,
+    "n_filas": 14,
+    "min_filas_validas": 4,
+    "ancho_linea_px": [
+      1,
+      25
+    ],
+    "ancho_carril_frac": {
+      "abajo": 0.8,
+      "arriba": 0.4
+    },
+    "_ancho_carril": "PROVISIONAL. --calibrar-carril en el aula.",
+    "tolerancia_ancho": 0.35,
+    "centro_robot_frac": 0.5,
+    "fila_adelantada_frac": 0.15,
+    "escala_angulo_rad": 1.0,
+    "escala_curvatura": 3.0,
+    "excluir_caja_guia": true,
+    "margen_caja_guia": {
+      "lados": 0.6,
+      "arriba": 0.6,
+      "abajo": 0.6
+    },
+    "_margen_caja_guia": "En el robot real la caja del detector ya incluye el móvil (en sim sólo la carrocería, por eso allí arriba = 1,8).",
+    "suavizado": 0.0
+  },
+  "guia": {
+    "etiquetas": [
+      "robobo"
+    ],
+    "_etiquetas": "PROVISIONAL. Etiqueta(s) del modelo preentrenado del robot real para el Robobo guía. --diagnostico las lista.",
+    "confianza_min": 0.5,
+    "resolucion_deteccion_px": [
+      480,
+      640
+    ],
+    "signo_x": 1,
+    "tamano": "alto",
+    "distancia_k": 0.152,
+    "distancia_p": 1.0,
+    "_distancia": "Medido en el aula (9-dic) con --calibrar-guia a 0,25 y 0,35 m, sin las cajas fantasma: ajuste libre p = 0,98, k = 0,154; con p = 1 (cámara real: tamaño proporcional a 1/d) k = 0,152, error RMS 0,003 m.",
+    "caducidad_s": 2.0,
+    "caducidad_sin_timestamp_s": 1.5,
+    "fov_horizontal_deg": 60.0,
+    "descartar_borde_inferior": true,
+    "_descartar_borde_inferior": "Robot real (9-dic): llega a menudo una caja fija con el centro en el borde inferior (x 240, y 640, 97x97 px, conf 0,63) que no es el guía. Con true se descarta.",
+    "_caducidad": "Robot real (10-dic): quitadas las cajas fantasma, las detecciones buenas del guía llegan de forma esporádica; con 0,7 s el guía salía visible sólo el 12-20 % del tiempo."
+  },
+  "ir": {
+    "indices": [
+      0,
+      2,
+      4
+    ],
+    "saturacion": 165000.0,
+    "_ir": "PROVISIONAL: en el robot real la escala del IR es distinta; medir la lectura con el guía a ~5 cm y ponerla como saturación."
+  },
+  "politica": {
+    "modelo": "p3_runs/sac_C4_s0/modelo.zip",
+    "accion": {
+      "v_min_ms": 0.0,
+      "v_max_ms": 0.3,
+      "w_max_rads": 0.8,
+      "factor_v": 2.063,
+      "factor_w": 2.159,
+      "_factor": "Provisional (10-dic, en el aula): los del simulador (mismo puente). Con 1,0 el seguidor iba el doble de rápido y chocaba con el guía. Medir con --calibrar-movimiento --perfil perfil_real.json.",
+      "pan": {
+        "activo": false,
+        "max_deg": 40.0,
+        "velocidad": 40,
+        "umbral_cambio_deg": 5.0
+      }
+    },
+    "normalizacion": {
+      "distancia_ref_m": 1.0,
+      "vel_distancia_ref_ms": 0.3,
+      "t_sin_guia_ref_s": 3.0,
+      "t_sin_carril_ref_s": 2.0,
+      "distancia_max_obs": 1.5
+    }
+  },
+  "seguridad": {
+    "periodo_control_s": 0.25,
+    "keepalive_s": 0.1,
+    "espera_imagen_max_s": 0.5,
+    "tiempo_max_sin_carril_s": 2.0,
+    "umbral_validez_carril": 0.3,
+    "_umbral_validez": "El carril cuenta como visto (para carril_t_sin y la parada operativa) si su validez supera este valor.",
+    "tiempo_max_sin_imagen_s": 2.5,
+    "parada": "sin_carril_y_sin_guia",
+    "ir_parada": 0.0,
+    "_ir_parada": "En el robot real puede activarse (p. ej. 0,9) como protección física; se registra cuándo actúa.",
+    "_tiempo_max_sin_imagen": "En el aula (wifi) llegan ~1,3-2 imágenes/s con huecos de hasta 2 s: con 1,0 s el seguidor se pararía continuamente."
+  },
+  "real": {
+    "teclas": {
+      "i": "intervencion",
+      "c": "contacto",
+      "s": "salida_carril",
+      "p": "parada_superada",
+      "f": "parada_fallida",
+      "v": "vuelta",
+      "x": "fin"
+    },
+    "_teclas": "Durante --evaluar en el real, el operador anota los eventos pulsando la tecla y Enter; quedan en el registro con su marca temporal y salen en la tabla de métricas."
+  }
+}
