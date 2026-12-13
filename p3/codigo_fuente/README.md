@@ -21,6 +21,7 @@ El Robobo seguidor aprende con SAC (Stable-Baselines3) a seguir al Robobo guía 
 | `p3_registro.py` | CSV por paso con todo lo que pide el 6.4, y anotación de eventos por teclado en el real. | 6.4 |
 | `p3_metricas.py` | Métricas del apartado 4 (recorridos sin intervención, salidas de carril, contactos, paradas superadas), también antes y después del ajuste. | 4 |
 | `p3_figuras.py` | Figuras de la memoria a partir de los registros. | 6.1 |
+| `p3_figuras_memoria.py` | Reality gap del robot real por fase de ajuste (tabla `calibracion/tabla_reality_gap_fases.csv` y figura), serie temporal de un recorrido real y distancia estimada frente a la real en simulación. | 3.3, 6.1 |
 | `p3_comun.py` | Perfiles, contrato de la política y geometría de la línea central. | — |
 
 Lo que se genera al usarlo:
